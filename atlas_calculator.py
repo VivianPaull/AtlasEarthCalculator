@@ -1,0 +1,279 @@
+import tkinter as tk
+from tkinter import ttk
+
+
+DEFAULT_CONSTANTS = {
+    "Common": {
+        "value": 0.0000000011,
+        "chance": 0.5,
+    },
+    "Rare": {
+        "value": 0.0000000016,
+        "chance": 0.3,
+    },
+    "Epic": {
+        "value": 0.0000000022,
+        "chance": 0.15,
+    },
+    "Legendary": {
+        "value": 0.0000000044,
+        "chance": 0.05,
+    },
+}
+
+SECONDS_PER_UNIT = {
+    "second": 1,
+    "hour": 60 * 60,
+    "day": 60 * 60 * 24,
+    "week": 60 * 60 * 24 * 7,
+    "year": 60 * 60 * 24 * 365,
+}
+
+
+def safe_float(value, default=0.0):
+    """Convert input text to float. If invalid, use default."""
+    try:
+        return float(value)
+    except ValueError:
+        return default
+
+
+def calculate_money_per_second(plot_counts, constants):
+    return sum(
+        constants[rarity]["value"] * count
+        for rarity, count in plot_counts.items()
+    )
+
+
+class AtlasCalculatorApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Cute Atlas Earnings Calculator")
+        self.root.geometry("520x520")
+        self.root.configure(bg="#f7ecff")
+
+        self.count_vars = {}
+        self.value_vars = {}
+        self.output_vars = {}
+
+        self.rent_boost_var = tk.StringVar(value="30")
+        self.n_boost_var = tk.StringVar(value="2")
+
+        self.setup_style()
+        self.build_ui()
+        self.connect_live_updates()
+        self.update_outputs()
+
+    def setup_style(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+
+        style.configure(
+            "Cute.TFrame",
+            background="#f7ecff",
+        )
+
+        style.configure(
+            "Card.TFrame",
+            background="#ffffff",
+            relief="flat",
+        )
+
+        style.configure(
+            "Cute.TLabel",
+            background="#f7ecff",
+            font=("Segoe UI", 10),
+        )
+
+        style.configure(
+            "Title.TLabel",
+            background="#f7ecff",
+            font=("Segoe UI", 18, "bold"),
+        )
+
+        style.configure(
+            "Card.TLabel",
+            background="#ffffff",
+            font=("Segoe UI", 10),
+        )
+
+        style.configure(
+            "Output.TLabel",
+            background="#ffffff",
+            font=("Consolas", 10),
+        )
+
+        style.configure(
+            "Cute.TEntry",
+            fieldbackground="#fff8ff",
+            padding=4,
+        )
+
+    def build_ui(self):
+        main = ttk.Frame(self.root, padding=18, style="Cute.TFrame")
+        main.pack(fill="both", expand=True)
+
+        title = ttk.Label(
+            main,
+            text="Atlas Earnings Calculator ✨",
+            style="Title.TLabel",
+        )
+        title.pack(anchor="w", pady=(0, 14))
+
+        boosts_card = ttk.Frame(main, padding=12, style="Card.TFrame")
+        boosts_card.pack(fill="x", pady=(0, 12))
+
+        ttk.Label(
+            boosts_card,
+            text="Boost Settings",
+            style="Card.TLabel",
+            font=("Segoe UI", 11, "bold"),
+        ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+
+        self.add_labeled_entry(
+            boosts_card,
+            row=1,
+            label="Rent boost",
+            variable=self.rent_boost_var,
+        )
+
+        self.add_labeled_entry(
+            boosts_card,
+            row=2,
+            label="Number of boosts",
+            variable=self.n_boost_var,
+        )
+
+        plots_card = ttk.Frame(main, padding=12, style="Card.TFrame")
+        plots_card.pack(fill="x", pady=(0, 12))
+
+        ttk.Label(
+            plots_card,
+            text="Plots",
+            style="Card.TLabel",
+            font=("Segoe UI", 11, "bold"),
+        ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 8))
+
+        ttk.Label(plots_card, text="Rarity", style="Card.TLabel").grid(row=1, column=0, sticky="w")
+        ttk.Label(plots_card, text="Count", style="Card.TLabel").grid(row=1, column=1, sticky="w")
+        ttk.Label(plots_card, text="Value/sec", style="Card.TLabel").grid(row=1, column=2, sticky="w")
+
+        default_counts = {
+            "Common": "250",
+            "Rare": "0",
+            "Epic": "0",
+            "Legendary": "0",
+        }
+
+        for i, rarity in enumerate(DEFAULT_CONSTANTS, start=2):
+            count_var = tk.StringVar(value=default_counts[rarity])
+            value_var = tk.StringVar(value=str(DEFAULT_CONSTANTS[rarity]["value"]))
+
+            self.count_vars[rarity] = count_var
+            self.value_vars[rarity] = value_var
+
+            ttk.Label(plots_card, text=rarity, style="Card.TLabel").grid(
+                row=i,
+                column=0,
+                sticky="w",
+                padx=(0, 10),
+                pady=3,
+            )
+
+            ttk.Entry(
+                plots_card,
+                textvariable=count_var,
+                width=10,
+                style="Cute.TEntry",
+            ).grid(row=i, column=1, sticky="w", padx=(0, 10), pady=3)
+
+            ttk.Entry(
+                plots_card,
+                textvariable=value_var,
+                width=18,
+                style="Cute.TEntry",
+            ).grid(row=i, column=2, sticky="w", pady=3)
+
+        output_card = ttk.Frame(main, padding=12, style="Card.TFrame")
+        output_card.pack(fill="both", expand=True)
+
+        ttk.Label(
+            output_card,
+            text="Outputs",
+            style="Card.TLabel",
+            font=("Segoe UI", 11, "bold"),
+        ).pack(anchor="w", pady=(0, 8))
+
+        for unit in SECONDS_PER_UNIT:
+            output_var = tk.StringVar()
+            self.output_vars[unit] = output_var
+
+            ttk.Label(
+                output_card,
+                textvariable=output_var,
+                style="Output.TLabel",
+            ).pack(anchor="w", pady=2)
+
+    def add_labeled_entry(self, parent, row, label, variable):
+        ttk.Label(parent, text=label, style="Card.TLabel").grid(
+            row=row,
+            column=0,
+            sticky="w",
+            padx=(0, 10),
+            pady=4,
+        )
+
+        ttk.Entry(
+            parent,
+            textvariable=variable,
+            width=12,
+            style="Cute.TEntry",
+        ).grid(row=row, column=1, sticky="w", pady=4)
+
+    def connect_live_updates(self):
+        watched_vars = [
+            self.rent_boost_var,
+            self.n_boost_var,
+            *self.count_vars.values(),
+            *self.value_vars.values(),
+        ]
+
+        for var in watched_vars:
+            var.trace_add("write", self.update_outputs)
+
+    def update_outputs(self, *args):
+        rent_boost = safe_float(self.rent_boost_var.get())
+        n_boost = safe_float(self.n_boost_var.get())
+
+        boost_multiplier = (rent_boost / 4) * n_boost
+
+        plot_counts = {
+            rarity: safe_float(var.get())
+            for rarity, var in self.count_vars.items()
+        }
+
+        constants = {
+            rarity: {
+                "value": safe_float(self.value_vars[rarity].get()),
+            }
+            for rarity in self.value_vars
+        }
+
+        money_per_second = calculate_money_per_second(plot_counts, constants)
+
+        for unit, seconds in SECONDS_PER_UNIT.items():
+            base_money = money_per_second * seconds
+            boosted_money = base_money * boost_multiplier
+            bonus_money = boosted_money - base_money
+
+            self.output_vars[unit].set(
+                f"Money/{unit:<6} base: ${base_money:.10f} | "
+                f"boosted: ${boosted_money:.10f} | "
+                f"bonus: ${bonus_money:.10f}"
+            )
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = AtlasCalculatorApp(root)
+    root.mainloop()
