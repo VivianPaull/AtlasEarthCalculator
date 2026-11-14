@@ -1,7 +1,19 @@
 import tkinter as tk
 from tkinter import ttk
 
+#colors from Atlas Earth Logo
+light_green = "#A3EF4F"
+medium_green = "#69C34E"
+dark_green = "#006F2A"
+light_gold = "#FEE837"
+medium_gold = "#E6A222"
+dark_gold = "#AB510B"
+light_blue = "#85EFFF"
+medium_blue = "#27BADC"
+dark_blue = "#1C596B"
 
+
+#Parcels come in four rarities. Value is the cent earned per secon and chance is the probability of pulling said parcel when buying one, respectively.
 DEFAULT_CONSTANTS = {
     "Common": {
         "value": 0.0000000011,
@@ -21,23 +33,26 @@ DEFAULT_CONSTANTS = {
     },
 }
 
+#Dictionary for easier unit conversion.
 SECONDS_PER_UNIT = {
     "second": 1,
+    "minute": 60,
     "hour": 60 * 60,
     "day": 60 * 60 * 24,
     "week": 60 * 60 * 24 * 7,
     "year": 60 * 60 * 24 * 365,
 }
 
-
+#Fail-safe Validation
 def safe_float(value, default=0.0):
-    """Convert input text to float. If invalid, use default."""
+    """Return (number, is_valid)."""
     try:
-        return float(value)
+        return float(value)#, True
     except ValueError:
-        return default
+        return default#, False
 
 
+#Function to calculate total money-per-second user is earning from all their plots
 def calculate_money_per_second(plot_counts, constants):
     return sum(
         constants[rarity]["value"] * count
@@ -69,43 +84,48 @@ class AtlasCalculatorApp:
         style.theme_use("clam")
 
         style.configure(
+            #app background
             "Cute.TFrame",
-            background="#f7ecff",
+            background=medium_blue,
         )
 
         style.configure(
             "Card.TFrame",
-            background="#ffffff",
+            background=light_green,
             relief="flat",
         )
 
         style.configure(
             "Cute.TLabel",
-            background="#f7ecff",
+            background=light_gold,
             font=("Segoe UI", 10),
         )
 
         style.configure(
             "Title.TLabel",
-            background="#f7ecff",
+            background=light_green,
+            foreground=dark_green,
             font=("Segoe UI", 18, "bold"),
         )
 
         style.configure(
             "Card.TLabel",
-            background="#ffffff",
+            background=light_green,
+            foreground=dark_green,
             font=("Segoe UI", 10),
         )
 
         style.configure(
             "Output.TLabel",
-            background="#ffffff",
+            background=light_gold,
+            foreground=dark_gold,
             font=("Consolas", 10),
         )
 
         style.configure(
             "Cute.TEntry",
-            fieldbackground="#fff8ff",
+            fieldbackground=light_gold,
+            foreground=dark_gold,
             padding=4,
         )
 
@@ -115,7 +135,7 @@ class AtlasCalculatorApp:
 
         title = ttk.Label(
             main,
-            text="Atlas Earnings Calculator ✨",
+            text="Atlas Earnings Calculator",
             style="Title.TLabel",
         )
         title.pack(anchor="w", pady=(0, 14))
