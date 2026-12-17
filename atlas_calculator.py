@@ -33,7 +33,7 @@ DEFAULT_CONSTANTS = {
     },
 }
 
-#Dictionary for easier unit conversion.
+#Dictionary of time unit conversions in seconds for easier dimensional analysis
 SECONDS_PER_UNIT = {
     "second": 1,
     "minute": 60,
@@ -43,7 +43,7 @@ SECONDS_PER_UNIT = {
     "year": 60 * 60 * 24 * 365,
 }
 
-#Fail-safe Validation
+#Fail-safe validation for float conversion.
 def safe_float(value, default=0.0):
     """Return (number, is_valid)."""
     try:
@@ -52,27 +52,32 @@ def safe_float(value, default=0.0):
         return default#, False
 
 
-#Function to calculate total money-per-second user is earning from all their plots
-def calculate_money_per_second(plot_counts, constants):
+#Function to calculate total money per second user is earning from all their plots
+#Plot counts is a dictionary of format "rarity":count
+#constants is a dictionary of format "rarity":dict["value","chance"]
+#Returns the total money per second from all plots as a float.
+def calculate_money_per_second(plot_counts: dict[str, float], constants: dict[str, dict[str, float]]) -> float:
     return sum(
         constants[rarity]["value"] * count
         for rarity, count in plot_counts.items()
     )
 
 
+
+
 class AtlasCalculatorApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Cute Atlas Earnings Calculator")
-        self.root.geometry("520x520")
+        self.root.title("Atlas Earnings Calculator")
+        self.root.geometry("800x800")
         self.root.configure(bg="#f7ecff")
 
         self.count_vars = {}
         self.value_vars = {}
         self.output_vars = {}
 
-        self.rent_boost_var = tk.StringVar(value="30")
-        self.n_boost_var = tk.StringVar(value="2")
+        self.rent_boost_var = tk.IntVar(value=30)
+        self.n_boost_var = tk.IntVar(value=2)
 
         self.setup_style()
         self.build_ui()
@@ -85,8 +90,19 @@ class AtlasCalculatorApp:
 
         style.configure(
             #app background
-            "Cute.TFrame",
+            "App.TFrame",
             background=medium_blue,
+        )
+
+        style.configure(
+            "App.TRadiobutton",
+            background=light_green,
+            foreground=dark_green,
+        )
+
+        style.map(
+            "App.TRadiobutton",
+            background=[("active", medium_green)],
         )
 
         style.configure(
@@ -96,7 +112,7 @@ class AtlasCalculatorApp:
         )
 
         style.configure(
-            "Cute.TLabel",
+            "App.TLabel",
             background=light_gold,
             font=("Segoe UI", 10),
         )
@@ -123,14 +139,14 @@ class AtlasCalculatorApp:
         )
 
         style.configure(
-            "Cute.TEntry",
+            "App.TEntry",
             fieldbackground=light_gold,
             foreground=dark_gold,
             padding=4,
         )
 
     def build_ui(self):
-        main = ttk.Frame(self.root, padding=18, style="Cute.TFrame")
+        main = ttk.Frame(self.root, padding=18, style="App.TFrame")
         main.pack(fill="both", expand=True)
 
         title = ttk.Label(
@@ -152,16 +168,20 @@ class AtlasCalculatorApp:
 
         self.add_labeled_entry(
             boosts_card,
+            kind = "radio",
             row=1,
             label="Rent boost",
             variable=self.rent_boost_var,
+            options=[("30×", 30), ("50×", 50)]
         )
 
         self.add_labeled_entry(
             boosts_card,
+            kind = "scale",
             row=2,
             label="Number of boosts",
             variable=self.n_boost_var,
+            options = (0, 24)
         )
 
         plots_card = ttk.Frame(main, padding=12, style="Card.TFrame")
@@ -204,14 +224,14 @@ class AtlasCalculatorApp:
                 plots_card,
                 textvariable=count_var,
                 width=10,
-                style="Cute.TEntry",
+                style="App.TEntry",
             ).grid(row=i, column=1, sticky="w", padx=(0, 10), pady=3)
 
             ttk.Entry(
                 plots_card,
                 textvariable=value_var,
                 width=18,
-                style="Cute.TEntry",
+                style="App.TEntry",
             ).grid(row=i, column=2, sticky="w", pady=3)
 
         output_card = ttk.Frame(main, padding=12, style="Card.TFrame")
@@ -234,21 +254,26 @@ class AtlasCalculatorApp:
                 style="Output.TLabel",
             ).pack(anchor="w", pady=2)
 
-    def add_labeled_entry(self, parent, row, label, variable):
+    #for more complex fields
+    def add_labeled_entry(self, parent, *, row, label, kind, variable, options=()):
         ttk.Label(parent, text=label, style="Card.TLabel").grid(
-            row=row,
-            column=0,
-            sticky="w",
-            padx=(0, 10),
-            pady=4,
-        )
+        row=row, column=0, sticky="w", padx=(0, 10), pady=4)
+        if kind == "scale":
+            minimum, maximum = options
+            widget = tk.Scale(
+                parent, variable=variable, from_=minimum, to=maximum,
+                resolution=1, orient="horizontal", showvalue=True, background=light_green, foreground=dark_green, troughcolor=light_gold, activebackground=medium_green
+            )
+        elif kind == "radio":
+            widget = ttk.Frame(parent, style="Card.TFrame")
 
-        ttk.Entry(
-            parent,
-            textvariable=variable,
-            width=12,
-            style="Cute.TEntry",
-        ).grid(row=row, column=1, sticky="w", pady=4)
+            for column, (text, value) in enumerate(options):
+                button = ttk.Radiobutton(widget, text=text, variable=variable, value=value, style="App.TRadiobutton")
+                button.grid(row=0, column=column, sticky="w", padx=(0, 8))
+        else:
+            raise ValueError(f"Unknown input kind: {kind}")
+
+        widget.grid(row=row, column=1, sticky="w", pady=4)
 
     def connect_live_updates(self):
         watched_vars = [
@@ -265,7 +290,7 @@ class AtlasCalculatorApp:
         rent_boost = safe_float(self.rent_boost_var.get())
         n_boost = safe_float(self.n_boost_var.get())
 
-        boost_multiplier = (rent_boost / 4) * n_boost
+        boost_multiplier = 1 + (rent_boost - 1) * (n_boost / 24)
 
         plot_counts = {
             rarity: safe_float(var.get())
