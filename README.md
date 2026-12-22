@@ -50,3 +50,5 @@ The application separates earnings calculations from GUI logic, uses an object-o
 ## Disclaimer
 
 This is an independent project and is not affiliated with Atlas Earth.
+
+
