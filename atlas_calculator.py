@@ -1,5 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
+from matplotlib.figure import Figure
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 #colors from Atlas Earth Logo
 light_green = "#A3EF4F"
@@ -69,7 +71,7 @@ class AtlasCalculatorApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Atlas Earnings Calculator")
-        self.root.geometry("800x800")
+        self.root.geometry("1400x800")
         self.root.configure(bg="#f7ecff")
 
         self.count_vars = {}
@@ -156,7 +158,13 @@ class AtlasCalculatorApp:
         )
         title.pack(anchor="w", pady=(0, 14))
 
-        boosts_card = ttk.Frame(main, padding=12, style="Card.TFrame")
+        left_panel = ttk.Frame(main, style="App.TFrame")
+        left_panel.pack(side="left", fill="y", padx=(0, 12))
+
+        right_panel = ttk.Frame(main, style="App.TFrame")
+        right_panel.pack(side="right", fill="both", expand=True)
+
+        boosts_card = ttk.Frame(left_panel, padding=12, style="Card.TFrame")
         boosts_card.pack(fill="x", pady=(0, 12))
 
         ttk.Label(
@@ -184,7 +192,7 @@ class AtlasCalculatorApp:
             options = (0, 24)
         )
 
-        plots_card = ttk.Frame(main, padding=12, style="Card.TFrame")
+        plots_card = ttk.Frame(left_panel, padding=12, style="Card.TFrame")
         plots_card.pack(fill="x", pady=(0, 12))
 
         ttk.Label(
@@ -234,7 +242,7 @@ class AtlasCalculatorApp:
                 style="App.TEntry",
             ).grid(row=i, column=2, sticky="w", pady=3)
 
-        output_card = ttk.Frame(main, padding=12, style="Card.TFrame")
+        output_card = ttk.Frame(left_panel, padding=12, style="Card.TFrame")
         output_card.pack(fill="both", expand=True)
 
         ttk.Label(
@@ -253,6 +261,15 @@ class AtlasCalculatorApp:
                 textvariable=output_var,
                 style="Output.TLabel",
             ).pack(anchor="w", pady=2)
+
+        graph_card = ttk.Frame(right_panel, padding=12, style="Card.TFrame")
+        graph_card.pack(fill="both", expand=True, pady=(12, 0))
+
+        self.figure = Figure(figsize=(6, 3), dpi=100)
+        self.ax = self.figure.add_subplot(111)
+
+        self.canvas = FigureCanvasTkAgg(self.figure, master=graph_card)
+        self.canvas.get_tk_widget().pack(fill="both", expand=True)
 
     #for more complex fields
     def add_labeled_entry(self, parent, *, row, label, kind, variable, options=()):
@@ -316,6 +333,33 @@ class AtlasCalculatorApp:
                 f"boosted: ${boosted_money:.10f} | "
                 f"bonus: ${bonus_money:.10f}"
             )
+
+        self.update_graph(money_per_second, boost_multiplier)
+
+    def update_graph(self, money_per_second, boost_multiplier):
+        days = list(range(31))
+
+        base = [
+            money_per_second * day * SECONDS_PER_UNIT["day"]
+            for day in days
+        ]
+
+        boosted = [
+            money * boost_multiplier
+            for money in base
+        ]
+
+        self.ax.clear()
+
+        self.ax.plot(days, base, label="Base", color=dark_green)
+        self.ax.plot(days, boosted, label="Boosted", color=medium_gold)
+
+        self.ax.set_xlabel("Days")
+        self.ax.set_ylabel("Earnings ($)")
+        self.ax.legend()
+
+        self.figure.tight_layout()
+        self.canvas.draw_idle()
 
 
 if __name__ == "__main__":
